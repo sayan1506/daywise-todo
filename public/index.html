@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Day-wise To-Do Cards</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f5f5f5;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      margin-top: 40px;
+      background: #ffffff;
+      padding: 20px 18px 28px;
+      border-radius: 16px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 900px;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 24px;
+      text-align: center;
+    }
+
+    .subtitle {
+      text-align: center;
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: #777;
+    }
+
+    .top-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .date-block {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+    }
+
+    input[type="date"] {
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 13px;
+    }
+
+    .input-row {
+      flex: 1;
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+      outline: none;
+    }
+
+    input[type="text"]:focus,
+    input[type="date"]:focus {
+      border-color: #007bff;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    #add-btn {
+      background: #007bff;
+      color: white;
+      white-space: nowrap;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    #cards-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .day-card {
+      background: #fafafa;
+      border-radius: 12px;
+      padding: 12px 12px 10px;
+      border: 1px solid #eee;
+      display: flex;
+      flex-direction: column;
+      min-height: 80px;
+    }
+
+    .day-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    .day-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .day-subtitle {
+      font-size: 11px;
+      color: #777;
+    }
+
+    .day-clear-btn {
+      font-size: 11px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: #f1f1f1;
+    }
+
+    .day-clear-btn:hover {
+      background: #ffe5e5;
+    }
+
+    .tasks-list {
+      list-style: none;
+      padding: 0;
+      margin: 6px 0 0;
+    }
+
+    .task {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+
+    .task:last-child {
+      border-bottom: none;
+    }
+
+    .task-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .task-text {
+      max-width: 170px;
+      word-wrap: break-word;
+    }
+
+    .task.done .task-text {
+      text-decoration: line-through;
+      color: #999;
+    }
+
+    .task-buttons {
+      display: flex;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .small-btn {
+      background: transparent;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      border: 1px solid #eee;
+      white-space: nowrap;
+    }
+
+    .small-btn:hover {
+      background: #f5f5f5;
+    }
+
+    .delete-btn:hover {
+      background: #ffe5e5;
+    }
+
+    .repeat-btn:hover {
+      background: #e5f3ff;
+    }
+
+    .empty-msg {
+      text-align: center;
+      font-size: 13px;
+      color: #aaa;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <h1>Day-wise To-Do</h1>
+    <p class="subtitle">Simple cards for each day. Stored in MongoDB.</p>
+
+    <div class="top-row">
+      <div class="date-block">
+        <span>Date:</span>
+        <input type="date" id="date-input" />
+      </div>
+
+      <div class="input-row">
+        <input
+          type="text"
+          id="task-input"
+          placeholder="Add a task for this date..."
+        />
+        <button id="add-btn">Add</button>
+      </div>
+    </div>
+    <p class="hint">
+      Choose a date, write a task, click <b>Add</b>. Tasks are saved to your local MongoDB.
+    </p>
+
+    <div id="cards-container"></div>
+    <p id="empty-msg" class="empty-msg">Nothing planned yet.</p>
+  </div>
+
+  <script>
+    const dateInput = document.getElementById("date-input");
+    const taskInput = document.getElementById("task-input");
+    const addBtn = document.getElementById("add-btn");
+    const cardsContainer = document.getElementById("cards-container");
+    const emptyMsg = document.getElementById("empty-msg");
+
+    // Now each task also has an id from MongoDB
+    // tasksByDate = { "YYYY-MM-DD": [ { id, text, done }, ... ] }
+    let tasksByDate = {};
+
+    // -------- Helper functions --------
+    function setDefaultDate() {
+      const today = new Date();
+      const tomorrow = new Date(today);
+      tomorrow.setDate(today.getDate() + 1);
+
+      const yyyy = tomorrow.getFullYear();
+      const mm = String(tomorrow.getMonth() + 1).padStart(2, "0");
+      const dd = String(tomorrow.getDate()).padStart(2, "0");
+
+      dateInput.value = `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getCurrentDateKey() {
+      return dateInput.value;
+    }
+
+    function formatDateNice(dateStr) {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      const options = {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      };
+      return d.toLocaleDateString(undefined, options);
+    }
+
+    function getNextDateKey(dateStr) {
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return null;
+      d.setDate(d.getDate() + 1);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function updateEmptyMessage() {
+      const keys = Object.keys(tasksByDate).filter(
+        (k) => tasksByDate[k] && tasksByDate[k].length > 0
+      );
+      emptyMsg.style.display = keys.length === 0 ? "block" : "none";
+    }
+
+    // -------- API calls (frontend ↔ backend) --------
+    async function apiGetAllTasks() {
+      const res = await fetch("/api/tasks");
+      if (!res.ok) throw new Error("Failed to load tasks");
+      return res.json();
+    }
+
+    async function apiCreateTask(date, text) {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, text }),
+      });
+      if (!res.ok) throw new Error("Failed to create task");
+      return res.json();
+    }
+
+    async function apiUpdateTask(id, updates) {
+      const res = await fetch(`/api/tasks/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (!res.ok) throw new Error("Failed to update task");
+      return res.json();
+    }
+
+    async function apiDeleteTask(id) {
+      const res = await fetch(`/api/tasks/${id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to delete task");
+      return res.json();
+    }
+
+    async function apiClearDay(dateKey) {
+      const res = await fetch(`/api/tasks/day/${dateKey}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) throw new Error("Failed to clear day");
+      return res.json();
+    }
+
+    // -------- State handling --------
+    function rebuildTasksByDate(allTasks) {
+      const map = {};
+      allTasks.forEach((t) => {
+        if (!map[t.date]) map[t.date] = [];
+        map[t.date].push({
+          id: t._id,
+          text: t.text,
+          done: t.done,
+        });
+      });
+      tasksByDate = map;
+    }
+
+    async function loadAndRenderAllTasks() {
+      try {
+        const all = await apiGetAllTasks();
+        rebuildTasksByDate(all);
+        renderAllCards();
+      } catch (err) {
+        console.error(err);
+        alert("Error loading tasks from backend");
+      }
+    }
+
+    // -------- UI creation --------
+    function createTaskElement(dateKey, task, index) {
+      const li = document.createElement("li");
+      li.className = "task";
+      if (task.done) li.classList.add("done");
+
+      const left = document.createElement("div");
+      left.className = "task-left";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = task.done;
+
+      const span = document.createElement("span");
+      span.className = "task-text";
+      span.textContent = task.text;
+
+      left.appendChild(checkbox);
+      left.appendChild(span);
+
+      const btns = document.createElement("div");
+      btns.className = "task-buttons";
+
+      const editBtn = document.createElement("button");
+      editBtn.textContent = "Edit";
+      editBtn.className = "small-btn";
+
+      const repeatBtn = document.createElement("button");
+      repeatBtn.textContent = "Repeat ▶";
+      repeatBtn.className = "small-btn repeat-btn";
+
+      const deleteBtn = document.createElement("button");
+      deleteBtn.textContent = "Delete";
+      deleteBtn.className = "small-btn delete-btn";
+
+      btns.appendChild(editBtn);
+      btns.appendChild(repeatBtn);
+      btns.appendChild(deleteBtn);
+
+      li.appendChild(left);
+      li.appendChild(btns);
+
+      // Checkbox toggle
+      checkbox.addEventListener("change", async () => {
+        try {
+          await apiUpdateTask(task.id, { done: checkbox.checked });
+          await loadAndRenderAllTasks();
+        } catch (err) {
+          console.error(err);
+          alert("Failed to update task");
+        }
+      });
+
+      // Edit task
+      editBtn.addEventListener("click", async () => {
+        const newText = prompt("Edit task:", task.text);
+        if (newText === null) return;
+        const trimmed = newText.trim();
+        if (!trimmed) return;
+
+        try {
+          await apiUpdateTask(task.id, { text: trimmed });
+          await loadAndRenderAllTasks();
+        } catch (err) {
+          console.error(err);
+          alert("Failed to edit task");
+        }
+      });
+
+      // Repeat to next day
+      repeatBtn.addEventListener("click", async () => {
+        const nextKey = getNextDateKey(dateKey);
+        if (!nextKey) return;
+
+        try {
+          await apiCreateTask(nextKey, task.text);
+          await loadAndRenderAllTasks();
+        } catch (err) {
+          console.error(err);
+          alert("Failed to repeat task");
+        }
+      });
+
+      // Delete task
+      deleteBtn.addEventListener("click", async () => {
+        if (!confirm("Delete this task?")) return;
+        try {
+          await apiDeleteTask(task.id);
+          await loadAndRenderAllTasks();
+        } catch (err) {
+          console.error(err);
+          alert("Failed to delete task");
+        }
+      });
+
+      return li;
+    }
+
+    function createDayCard(dateKey, tasks) {
+      const card = document.createElement("div");
+      card.className = "day-card";
+
+      const header = document.createElement("div");
+      header.className = "day-card-header";
+
+      const titlePart = document.createElement("div");
+      const title = document.createElement("div");
+      title.className = "day-title";
+      title.textContent = formatDateNice(dateKey);
+
+      const subtitle = document.createElement("div");
+      subtitle.className = "day-subtitle";
+      subtitle.textContent = `${tasks.length} task${tasks.length !== 1 ? "s" : ""}`;
+
+      titlePart.appendChild(title);
+      titlePart.appendChild(subtitle);
+
+      const clearBtn = document.createElement("button");
+      clearBtn.className = "day-clear-btn";
+      clearBtn.textContent = "Clear Day";
+
+      clearBtn.addEventListener("click", async () => {
+        if (!confirm(`Clear all tasks for ${formatDateNice(dateKey)}?`)) return;
+        try {
+          await apiClearDay(dateKey);
+          await loadAndRenderAllTasks();
+        } catch (err) {
+          console.error(err);
+          alert("Failed to clear day");
+        }
+      });
+
+      header.appendChild(titlePart);
+      header.appendChild(clearBtn);
+
+      const ul = document.createElement("ul");
+      ul.className = "tasks-list";
+
+      tasks.forEach((task, index) => {
+        const li = createTaskElement(dateKey, task, index);
+        ul.appendChild(li);
+      });
+
+      card.appendChild(header);
+      card.appendChild(ul);
+
+      return card;
+    }
+
+    function renderAllCards() {
+      cardsContainer.innerHTML = "";
+
+      const keys = Object.keys(tasksByDate).filter(
+        (k) => tasksByDate[k] && tasksByDate[k].length > 0
+      );
+
+      keys.sort(); // YYYY-MM-DD sorts correctly
+
+      keys.forEach((dateKey) => {
+        const card = createDayCard(dateKey, tasksByDate[dateKey]);
+        cardsContainer.appendChild(card);
+      });
+
+      updateEmptyMessage();
+    }
+
+    // -------- Add task from input --------
+    async function addTask() {
+      const text = taskInput.value.trim();
+      const dateKey = getCurrentDateKey();
+      if (!text || !dateKey) return;
+
+      try {
+        await apiCreateTask(dateKey, text);
+        taskInput.value = "";
+        taskInput.focus();
+        await loadAndRenderAllTasks();
+      } catch (err) {
+        console.error(err);
+        alert("Failed to add task");
+      }
+    }
+
+    // -------- Event listeners & init --------
+    addBtn.addEventListener("click", addTask);
+
+    taskInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        addTask();
+      }
+    });
+
+    // dateInput isn't used to filter cards (cards show ALL dates), but
+    // we keep it so you can pick the date for new tasks.
+    // So no change event needed here.
+
+    async function init() {
+      setDefaultDate();
+      await loadAndRenderAllTasks();
+    }
+
+    init();
+  </script>
+</body>
+</html>
